@@ -1,25 +1,14 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
-	<PropertyGroup>
-		<Authors>Vali</Authors>
-		<Description>Relays chat to Discord via Webhook.</Description>
-		<AssemblyName>DiscordChatWebhook</AssemblyName>
-		<PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
-		<IsPackable>false</IsPackable>
-		<TargetFramework>net10.0-windows</TargetFramework>
-		<Platforms>x64</Platforms>
-		<LangVersion>latest</LangVersion>
-	</PropertyGroup>
-	<ItemGroup>
-	  <Content Include="DiscordChatWebhook.json">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </Content>
-	</ItemGroup>
-
-	<ItemGroup>
-		<PackageReference Include="Discord.Net.Webhook" Version="3.18.0" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <PackageReference Update="DotNet.ReproducibleBuilds" Version="1.2.39" />
-	</ItemGroup>
+  <PropertyGroup>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>$(AssemblyVersion)</FileVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Discord.Net.Webhook" Version="3.20.2" />
+    <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DiscordChatWebhook.Core\DiscordChatWebhook.Core.csproj" />
+  </ItemGroup>
 </Project>

@@ -1,70 +1,46 @@
-﻿using System;
-using System.Collections.Concurrent;
-using System.Net.Http;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
+﻿using System.Collections.Concurrent;
+using DiscordChatWebhook.Core;
 
 namespace DiscordChatWebhook.Services;
 
-public partial class LodestoneScraper
+internal sealed class LodestoneScraper : IDisposable
 {
-    private record CacheEntry(string Url, DateTime ExpiresAt);
+    private const string UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-    private readonly HttpClient _http;
-    private readonly ConcurrentDictionary<string, CacheEntry> _cache = new();
+    private static readonly TimeSpan FoundTtl = TimeSpan.FromHours(24);
+    private static readonly TimeSpan MissingTtl = TimeSpan.FromMinutes(15);
 
-    private static readonly TimeSpan SuccessTtl = TimeSpan.FromHours(24);
-    private static readonly TimeSpan FailureTtl = TimeSpan.FromMinutes(15);
+    private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private readonly ConcurrentDictionary<(string Name, string World), (string? Url, DateTime ExpiresAt)> cache = new();
 
-    private const string _userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    public LodestoneScraper() => this.http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
 
-    public LodestoneScraper()
+    public void Dispose() => this.http.Dispose();
+
+    public async Task<string?> GetAvatarAsync(string name, string world, CancellationToken cancel)
     {
-        this._http = new HttpClient();
-        this._http.DefaultRequestHeaders.UserAgent.ParseAdd(_userAgent);
+        if (name.Length == 0 || world.Length == 0)
+            return null;
+
+        var key = (name, world);
+        if (this.cache.TryGetValue(key, out var cached) && DateTime.UtcNow < cached.ExpiresAt)
+            return cached.Url;
+
+        var url = await this.FetchAvatarAsync(name, world, cancel);
+        this.cache[key] = (url, DateTime.UtcNow + (url is null ? MissingTtl : FoundTtl));
+        return url;
     }
 
-    [GeneratedRegex(@"<img src=""([^""]+)""[^>]*alt=""([^""]+)""", RegexOptions.IgnoreCase)]
-    private static partial Regex AvatarPattern();
-
-    public async Task<string> GetAvatarAsync(string name, string world)
+    private async Task<string?> FetchAvatarAsync(string name, string world, CancellationToken cancel)
     {
-        if (string.IsNullOrEmpty(world) || string.IsNullOrEmpty(name)) return "";
-
-        string key = $"{name}@{world}";
-        if (this._cache.TryGetValue(key, out var cached))
-        {
-            if (DateTime.UtcNow < cached.ExpiresAt)
-                return cached.Url;
-            this._cache.TryRemove(key, out _);
-        }
-
         try
         {
-            string searchUrl = $"https://na.finalfantasyxiv.com/lodestone/character/?q={Uri.EscapeDataString(name)}&worldname={world}";
-            string html = await this._http.GetStringAsync(searchUrl);
-
-            var match = AvatarPattern().Match(html);
-            while (match.Success)
-            {
-                if (string.Equals(match.Groups[2].Value, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    string avatarUrl = match.Groups[1].Value;
-                    this._cache[key] = new CacheEntry(avatarUrl, DateTime.UtcNow + SuccessTtl);
-                    return avatarUrl;
-                }
-                match = match.NextMatch();
-            }
-
-            Service.Logger.Debug($"[Lodestone] No avatar found for {key}");
+            return Lodestone.FindAvatar(await this.http.GetStringAsync(Lodestone.SearchUrl(name, world), cancel), name);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancel.IsCancellationRequested)
         {
-            Service.Logger.Error($"[Lodestone] Error scraping {key}: {ex.Message}");
+            Service.Logger.Warning($"Lodestone lookup failed for {name}@{world}: {ex.Message}");
+            return null;
         }
-
-        // Cache failures to avoid repeated HTTP requests
-        this._cache[key] = new CacheEntry("", DateTime.UtcNow + FailureTtl);
-        return "";
     }
 }

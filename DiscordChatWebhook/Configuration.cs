@@ -1,30 +1,25 @@
 ﻿using Dalamud.Configuration;
 using Dalamud.Plugin;
-using System;
-using System.Collections.Generic;
+using DiscordChatWebhook.Services;
 
 namespace DiscordChatWebhook;
 
-[Serializable]
 public class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 0;
+    public int Version { get; set; }
 
     public bool Enabled { get; set; } = true;
+
     public bool DutyFinderNotify { get; set; } = true;
+
     public string WebhookUrl { get; set; } = string.Empty;
-    public HashSet<int> AllowedChatTypes { get; set; } = new();
 
-    [NonSerialized]
-    private IDalamudPluginInterface? pluginInterface;
+    public string DiscordUserId { get; set; } = string.Empty;
 
-    public void Initialize(IDalamudPluginInterface pluginInterface)
-    {
-        this.pluginInterface = pluginInterface;
-    }
+    public HashSet<int> AllowedChatTypes { get; set; } = [];
 
-    public void Save()
-    {
-        this.pluginInterface!.SavePluginConfig(this);
-    }
+    public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
+        pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+
+    public void Save() => Service.Interface.SavePluginConfig(this);
 }
