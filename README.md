@@ -24,7 +24,7 @@ A webhook is a link that lets the plugin post into one Discord channel. You need
 
 1. In Discord, hover the channel that should receive the chat and click the gear icon (Edit Channel).
 2. Open **Integrations**, then **Webhooks**, and click **New Webhook**.
-3. Click **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
+3. Click **Copy Webhook URL**. The copied URL looks like `https://discord.com/api/webhooks/<id>/<token>`, where the id is a long number and the token a long string of letters and digits.
 
 Keep the URL to yourself. Anyone who has it can post in that channel. If it gets out, delete the webhook in Discord and make a new one.
 
