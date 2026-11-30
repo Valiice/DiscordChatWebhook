@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -95,7 +95,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Dispatch Plugin Repo Update
+        env:
+          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
         run: |
+          if [ -z "$PAT_TOKEN" ]; then
+            echo "::notice::PAT_TOKEN not configured; skipping DalamudPluginRepo dispatch."
+            exit 0
+          fi
           CHANGELOG=$(cat changelog.txt)
           jq -n \
             --arg plugin "DiscordChatWebhook" \
@@ -104,8 +110,8 @@ jobs:
             --arg repo "${{ github.repository }}" \
             --arg changelog "$CHANGELOG" \
             '{"event_type":"plugin-release","client_payload":{plugin:$plugin,version:$version,tag:$tag,repo:$repo,changelog:$changelog}}' \
-          | curl -X POST \
-            -H "Authorization: token ${{ secrets.PAT_TOKEN }}" \
+          | curl --fail -X POST \
+            -H "Authorization: token $PAT_TOKEN" \
             -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/Valiice/DalamudPluginRepo/dispatches \
             -d @-
