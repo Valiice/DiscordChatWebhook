@@ -1,67 +1,66 @@
 # Discord Chat Webhook
-**Simple, lightweight relay of game chat to Discord via Webhook.**
 
-## 📝 Overview
-This is a Dalamud plugin for *FINAL FANTASY XIV* that relays selected in-game chat messages directly to a Discord channel using a Webhook.
+[![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/Valiice/DiscordChatWebhook/total?style=flat-square&color=blue)](https://github.com/Valiice/DiscordChatWebhook/releases)
+[![GitHub Release](https://img.shields.io/github/v/release/Valiice/DiscordChatWebhook?include_prereleases&style=flat-square&color=green)](https://github.com/Valiice/DiscordChatWebhook/releases/latest)
+[![GitHub License](https://img.shields.io/github/license/Valiice/DiscordChatWebhook?style=flat-square&color=orange)](LICENSE)
+[![GitHub Issues](https://img.shields.io/github/issues/Valiice/DiscordChatWebhook?style=flat-square)](https://github.com/Valiice/DiscordChatWebhook/issues)
+[![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/DiscordChatWebhook/releases/latest/download/DiscordChatWebhook.zip)
 
-## ✨ Features
-The plugin provides the following core features:
+Sends your FFXIV chat to a Discord channel.
 
-* **Chat Forwarding:** Relays in-game chat to a configurable Discord Webhook URL.
-* **Selectable Channels:** Allows users to select which chat channels to forward, including: Say, Shout, Yell, Echo, Party, Cross-World Party, Alliance, Free Company, Incoming/Outgoing Tells, Novice Network, Linkshells 1-8, and Cross-World Linkshells 1-8.
-* **Duty Finder Notifications:** Includes an option to notify the Discord channel when a Duty Finder pop occurs.
-* **Rich Discord Messaging:** Messages are sent as Discord Embeds, featuring color-coding based on the chat type (e.g., Party, Say, Tell).
-* **Character Avatar Support:** Attempts to automatically fetch the sender's character avatar from the Lodestone for use as the webhook icon, using a default fallback image if necessary.
-* **Webhook Validation:** Validates the Discord Webhook URL format before use and displays a warning for invalid URLs.
-* **Test Button:** Includes a one-click test button to verify webhook connectivity directly from the configuration window.
+Pick the chat channels you care about and every message in them shows up in Discord, with the sender's name, world and Lodestone avatar. It can also post when your Duty Finder queue pops, so you can step away from the game and still see it on your phone.
 
-## 💻 Installation & Usage
+## Installation
 
-### Prerequisites
-* [**Dalamud**](https://github.com/goatcorp/Dalamud) (via **XIVLauncher**) is required to run this plugin.
+1. Add my custom plugin repository: [https://raw.githubusercontent.com/Valiice/DalamudPluginRepo/master/repo.json](https://github.com/Valiice/DalamudPluginRepo)
+2. Search for **Discord Chat Webhook** in the Plugin Installer.
+3. Install and Enable.
 
-### Installation
-1.  Open the **Dalamud Settings** menu in-game.
-2.  Navigate to the **Experimental** tab.
-3.  Copy and paste the following URL into the **Custom Plugin Repositories** section:
-    ```
-    https://raw.githubusercontent.com/Valiice/DalamudPluginRepo/master/repo.json
-    ```
-4.  Click the **+** button to add the repository, then click **Save and Close**.
-5.  Open the **Dalamud Plugin Installer** and search for **"Discord Chat Webhook"**.
-6.  Click **Install**.
+Not on the official repo. Alternatively, build with `dotnet build DiscordChatWebhook/DiscordChatWebhook.csproj -c Release` and load `DiscordChatWebhook/bin/Release/DiscordChatWebhook.dll` as a dev plugin.
 
-### Configuration
-1.  **Open the configuration window** in-game by typing the command:
-    ```
-    /dcw
-    ```
-2.  **Enable the plugin** using the master switch.
-3.  **Enter your Discord Webhook URL** into the provided input field.
-4.  **Select the desired chat channels** to forward.
-5.  **Enable 'Notify when Duty Finder Pops'** if you want automated notifications for duty readiness.
+## Creating a Discord webhook
 
-## 🛠️ Building from Source
+A webhook is a link that lets the plugin post into one Discord channel. You need the Manage Webhooks permission in that server. Your own private server works fine.
 
-This project uses the standard Dalamud development environment.
+1. In Discord, hover the channel that should receive the chat and click the gear icon (Edit Channel).
+2. Open **Integrations**, then **Webhooks**, and click **New Webhook**.
+3. Click **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
 
-### Requirements
-* [.NET SDK 10.0.x](https://dotnet.microsoft.com/download)
-* A compatible version of the Dalamud dependencies (automatically downloaded by the build process).
+Keep the URL to yourself. Anyone who has it can post in that channel. If it gets out, delete the webhook in Discord and make a new one.
 
-### Build Steps
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/Valiice/DalamudPluginRepo.git
-    cd DiscordChatWebhook
-    ```
-2.  **Restore dependencies and build the project:**
-    ```bash
-    dotnet restore DiscordChatWebhook.slnx
-    dotnet build --configuration Release DiscordChatWebhook/DiscordChatWebhook.csproj
-    ```
+## Usage
 
-The resulting plugin files can be found in `DiscordChatWebhook/bin/Release/`.
+1. Type `/dcw`.
+2. Paste the webhook URL and press **Test**. A test message should appear in the Discord channel.
+3. Tick the chat channels you want to relay.
 
-## 📜 Licensing
-This project is licensed under the **GNU AFFERO GENERAL PUBLIC LICENSE Version 3** (AGPLv3). Please see the `LICENSE` file for full details.
+The header shows whether it is relaying, paused, or missing a working webhook. The **?** button opens the webhook steps above.
+
+## Settings
+
+| Setting | Default | Does |
+|---------|---------|------|
+| Relay chat to Discord | On | Off stops everything without losing your settings. |
+| Announce Duty Finder pops | On | Posts a message when your duty is ready. |
+| Webhook URL | Empty | Where the messages go. |
+| Mention on duty pop | Empty | Your Discord user ID. When set, Duty Finder pops ping you in Discord. To get it: Discord settings, Advanced, turn on Developer Mode, then right-click your name and Copy User ID. |
+| Channels to relay | None | Say, Shout, Yell, Echo, Party, Cross-world Party, Alliance, Free Company, Tells in both directions, Novice Network, Linkshells 1 to 8 and Cross-world Linkshells 1 to 8. |
+
+## What gets sent
+
+- Only messages from the channels you ticked, and only while the plugin is enabled. Tells are included if you tick them.
+- Each message goes to Discord through your webhook and nowhere else.
+- To show an avatar, the plugin searches the Lodestone for the sender's name and world. The result is remembered for a day.
+
+## Limitations
+
+- Discord limits how fast a webhook can post. When chat is busy, several messages are grouped into one Discord post, and if more than 100 are waiting the oldest are dropped.
+- It only works while the game is running and you are logged in.
+- A character that the Lodestone search does not find gets a default avatar.
+- If sending fails, you get one error in game chat and nothing more until it works again.
+
+## License & Copyright
+
+Copyright © 2026 Valiice
+
+Discord Chat Webhook is licensed under the GNU Affero General Public License v3.0; see [LICENSE](LICENSE) for details. You are free to use, modify, and redistribute the source code, provided derivative works keep the same license, credit this project with a link back to [https://github.com/Valiice/DiscordChatWebhook](https://github.com/Valiice/DiscordChatWebhook), and retain this copyright notice.
