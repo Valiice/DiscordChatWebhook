@@ -59,6 +59,12 @@ The header shows whether it is relaying, paused, or missing a working webhook. T
 - A character that the Lodestone search does not find gets a default avatar.
 - If sending fails, you get one error in game chat and nothing more until it works again.
 
+## Help and support
+
+Questions, bug reports and ideas are welcome on Discord: [join Vali's Plugins](https://discord.gg/bvsj3ZDWpF).
+
+The plugin is free and stays free. If you want to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/valiice). A donation is only a thank-you and buys nothing extra.
+
 ## License & Copyright
 
 Copyright © 2026 Valiice
