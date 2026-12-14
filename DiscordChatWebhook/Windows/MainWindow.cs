@@ -2,7 +2,9 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using DiscordChatWebhook.Core;
 using DiscordChatWebhook.Discord;
 using DiscordChatWebhook.Services;
@@ -21,15 +23,17 @@ internal sealed class MainWindow : Window
         new("Cross-world Linkshells", 4, Numbered(XivChatType.CrossLinkShell1, XivChatType.CrossLinkShell2, XivChatType.CrossLinkShell3, XivChatType.CrossLinkShell4, XivChatType.CrossLinkShell5, XivChatType.CrossLinkShell6, XivChatType.CrossLinkShell7, XivChatType.CrossLinkShell8)),
     ];
 
-    private const string SupportLink = "https://ko-fi.com/valiice";
     private const string GuideLink = "https://github.com/Valiice/DiscordChatWebhook#creating-a-discord-webhook";
+
+    private static readonly string Title = "Discord Chat Webhook".ToUpperInvariant();
+    private static readonly string GuideIcon = FontAwesomeIcon.QuestionCircle.ToIconString();
 
     private readonly Configuration config;
     private bool urlValid;
-    private float headerButtonsWidth;
+    private bool showSettings;
 
     public MainWindow(Configuration config)
-        : base("Discord Chat Webhook###DiscordChatWebhookMain", ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar)
+        : base("Discord Chat Webhook###DiscordChatWebhookMain", Theme.CardFlags & ~ImGuiWindowFlags.AlwaysAutoResize)
     {
         this.config = config;
         this.urlValid = WebhookUrl.IsValid(config.WebhookUrl);
@@ -40,13 +44,34 @@ internal sealed class MainWindow : Window
 
     public override void OnClose() => this.config.Save();
 
-    public override void PreDraw() => Theme.Push();
+    public override void PreDraw() => Theme.PushWindow();
 
-    public override void PostDraw() => Theme.Pop();
+    public override void PostDraw() => Theme.PopWindow();
 
     public override void Draw()
     {
-        this.DrawHeader();
+        var open = this.IsOpen;
+        if (Theme.Header(Title, ref open, "Hide. /dcw brings it back.", this.config.ShowHeaderLinks))
+            this.showSettings = !this.showSettings;
+        this.IsOpen = open;
+
+        using var colors = Theme.ControlColors();
+        using var style = Theme.ControlStyle();
+        if (this.showSettings)
+            this.DrawSettings();
+
+        if (!this.config.DiscordNoticeDismissed)
+        {
+            DiscordNotice.Draw(
+                this.config,
+                "We now have a Discord!",
+                "Help, ideas and release news for all of Vali's plugins.",
+                "Join",
+                ImGui.GetContentRegionAvail().X,
+                markNew: false);
+        }
+
+        this.DrawStatus();
         Theme.Gap();
         this.Toggle("Relay chat to Discord", this.config.Enabled, on => this.config.Enabled = on);
         this.Toggle("Announce Duty Finder pops", this.config.DutyFinderNotify, on => this.config.DutyFinderNotify = on);
@@ -55,14 +80,7 @@ internal sealed class MainWindow : Window
         Theme.Gap();
         this.DrawMention();
         Theme.Gap();
-        ImGui.TextColored(Theme.Muted, "CHANNELS TO RELAY");
-        if (ImGui.BeginChild("channels"))
-        {
-            foreach (var group in Groups)
-                this.DrawGroup(group);
-        }
-
-        ImGui.EndChild();
+        this.DrawChannels();
     }
 
     private static Channel[] Numbered(params XivChatType[] types) => [.. types.Select((type, i) => new Channel($"{i + 1}", type))];
@@ -80,27 +98,24 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private void DrawHeader()
+    private void DrawSettings()
+    {
+        var links = this.config.ShowHeaderLinks;
+        if (ImGui.Checkbox("Show Support and Discord buttons", ref links))
+        {
+            this.config.ShowHeaderLinks = links;
+            this.config.Save();
+        }
+
+        ImGui.Separator();
+    }
+
+    private void DrawStatus()
     {
         var (color, status) = this.urlValid
             ? this.config.Enabled ? (Theme.Green, "relaying") : (Theme.Amber, "paused")
             : (Theme.Red, this.config.WebhookUrl.Length == 0 ? "no webhook" : "invalid webhook");
-        ImGui.TextColored(Theme.Muted, "DISCORD CHAT WEBHOOK");
-        ImGui.SameLine();
-        ImGui.TextColored(color, status);
-
-        ImGui.SameLine(ImGui.GetWindowWidth() - ImGui.GetStyle().WindowPadding.X - this.headerButtonsWidth);
-        var left = ImGui.GetCursorScreenPos().X;
-        if (Theme.SupportButton())
-            Dalamud.Utility.Util.OpenLink(SupportLink);
-        ImGui.SameLine();
-        if (Theme.HeaderButton(FontAwesomeIcon.QuestionCircle, "How to create a Discord webhook"))
-            Dalamud.Utility.Util.OpenLink(GuideLink);
-        ImGui.SameLine();
-        var closed = Theme.HeaderButton(FontAwesomeIcon.Times, "Hide. /dcw brings it back.");
-        this.headerButtonsWidth = ImGui.GetItemRectMax().X - left;
-        if (closed)
-            this.IsOpen = false;
+        Theme.Pill(status, color);
     }
 
     private void DrawWebhook()
@@ -108,6 +123,9 @@ internal sealed class MainWindow : Window
         var style = ImGui.GetStyle();
         var url = this.config.WebhookUrl;
         ImGui.TextColored(Theme.Muted, "WEBHOOK URL");
+        ImGui.SameLine();
+        if (Theme.HeaderButton(GuideIcon, "How to create a Discord webhook"))
+            Util.OpenLink(GuideLink);
         ImGui.SetNextItemWidth(-(ImGui.CalcTextSize("Test").X + (style.FramePadding.X * 2) + style.ItemSpacing.X));
         if (this.TextField("##webhookurl", "https://discord.com/api/webhooks/...", ref url, 200))
         {
@@ -116,10 +134,11 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.SameLine();
-        ImGui.BeginDisabled(!this.urlValid);
-        if (ImGui.Button("Test"))
-            _ = Task.Run(() => SendTestAsync(url));
-        ImGui.EndDisabled();
+        using (ImRaii.Disabled(!this.urlValid))
+        {
+            if (ImGui.Button("Test"))
+                _ = Task.Run(() => SendTestAsync(url));
+        }
 
         if (url.Length > 0 && !this.urlValid)
             ImGui.TextColoredWrapped(Theme.Red, "This is not a Discord webhook URL. In Discord: channel settings, Integrations, Webhooks, Copy Webhook URL.");
@@ -146,6 +165,23 @@ internal sealed class MainWindow : Window
         if (ImGui.IsItemDeactivatedAfterEdit())
             this.config.Save();
         return changed;
+    }
+
+    private void DrawChannels()
+    {
+        ImGui.TextColored(Theme.Muted, "CHANNELS TO RELAY");
+        using var colors = ImRaii.PushColor(ImGuiCol.Header, Theme.Track)
+            .Push(ImGuiCol.HeaderHovered, Theme.Hover)
+            .Push(ImGuiCol.HeaderActive, Theme.Pressed)
+            .Push(ImGuiCol.ScrollbarBg, Vector4.Zero)
+            .Push(ImGuiCol.ScrollbarGrab, Theme.Track)
+            .Push(ImGuiCol.ScrollbarGrabHovered, Theme.Hover);
+        using var channels = ImRaii.Child("channels");
+        if (!channels)
+            return;
+
+        foreach (var group in Groups)
+            this.DrawGroup(group);
     }
 
     private void DrawGroup(ChannelGroup group)

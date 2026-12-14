@@ -21,15 +21,30 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windowSystem = new("DiscordChatWebhook");
     private readonly Configuration configuration;
     private readonly MainWindow mainWindow;
+    private readonly ChangelogWindow changelogWindow;
     private readonly WebhookSender sender;
+    private DevBridge? devBridge;
 
     public Plugin(IDalamudPluginInterface pluginInterface)
     {
         pluginInterface.Create<Service>();
         this.configuration = Configuration.Load(pluginInterface);
         this.sender = new WebhookSender(this.configuration);
+        var current = typeof(Plugin).Assembly.GetName().Version ?? new Version();
+        var all = LoadChangelog();
+        // Dev builds keep the csproj version, so notes for the next release would otherwise be hidden.
+        var releases = pluginInterface.IsDev ? all : Changelog.Shipped(all, current);
+        var seenUpTo = releases.Select(r => r.Version).Append(current).Max()!;
+        this.changelogWindow = new ChangelogWindow(releases, this.configuration, () => MarkSeen(this.configuration, seenUpTo));
         this.mainWindow = new MainWindow(this.configuration);
         this.windowSystem.AddWindow(this.mainWindow);
+        this.windowSystem.AddWindow(this.changelogWindow);
+
+        var unseen = Changelog.Unseen(releases, this.configuration.LastSeenVersion, freshInstall: pluginInterface.Reason == PluginLoadReason.Installer);
+        if (unseen.Count > 0)
+            this.changelogWindow.Show(unseen);
+        else
+            MarkSeen(this.configuration, seenUpTo);
 
         // Dalamud never calls Dispose on a plugin whose ctor threw, so tear down ourselves.
         try
@@ -43,6 +58,24 @@ public sealed class Plugin : IDalamudPlugin
             {
                 HelpMessage = "Show or hide the Discord Chat Webhook settings.",
             });
+            this.devBridge = new DevBridge(
+                "DiscordChatWebhook",
+                () => new
+                {
+                    windowOpen = this.mainWindow.IsOpen,
+                    changelogOpen = this.changelogWindow.IsOpen,
+                    lastSeen = this.configuration.LastSeenVersion,
+                    discordDismissed = this.configuration.DiscordNoticeDismissed,
+                    showHeaderLinks = this.configuration.ShowHeaderLinks,
+                },
+                new Dictionary<string, System.Action>
+                {
+                    ["open"] = this.OpenMain,
+                    ["close"] = () => this.mainWindow.IsOpen = false,
+                    ["changelog"] = () => this.changelogWindow.Show([]),
+                    ["close-changelog"] = () => this.changelogWindow.IsOpen = false,
+                    ["discord-reset"] = () => this.configuration.DiscordNoticeDismissed = false,
+                });
         }
         catch
         {
@@ -66,8 +99,27 @@ public sealed class Plugin : IDalamudPlugin
             : ChatText.SplitNameAtWorld(text);
     }
 
+    private static IReadOnlyList<Release> LoadChangelog()
+    {
+        using var stream = typeof(Plugin).Assembly.GetManifestResourceStream("CHANGELOG.md");
+        if (stream is null)
+            return [];
+        using var reader = new StreamReader(stream);
+        return Changelog.Parse(reader.ReadToEnd());
+    }
+
+    private static void MarkSeen(Configuration config, Version seen)
+    {
+        var version = seen.ToString();
+        if (config.LastSeenVersion == version)
+            return;
+        config.LastSeenVersion = version;
+        config.Save();
+    }
+
     private void Teardown()
     {
+        this.devBridge?.Dispose();
         Service.CommandManager.RemoveHandler(CommandName);
         Service.ClientState.CfPop -= this.OnDutyPop;
         Service.Chat.ChatMessage -= this.OnChatMessage;
