@@ -5,6 +5,7 @@
 [![GitHub License](https://img.shields.io/github/license/Valiice/DiscordChatWebhook?style=flat-square&color=orange)](LICENSE)
 [![GitHub Issues](https://img.shields.io/github/issues/Valiice/DiscordChatWebhook?style=flat-square)](https://github.com/Valiice/DiscordChatWebhook/issues)
 [![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/DiscordChatWebhook/releases/latest/download/DiscordChatWebhook.zip)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/bvsj3ZDWpF)
 
 Sends your FFXIV chat to a Discord channel.
 
