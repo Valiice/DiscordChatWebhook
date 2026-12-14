@@ -2,7 +2,7 @@
   "Name": "Discord Chat Webhook",
   "InternalName": "DiscordChatWebhook",
   "Author": "Vali",
-  "Punchline": "Simple, lightweight relay of game chat to Discord via Webhook.",
+  "Punchline": "Simple, lightweight relay of game chat to Discord via webhook.",
   "Description": "Relays the chat channels you pick, and Duty Finder pops, to a Discord channel through a webhook. Open the settings with /dcw.",
   "ApplicableVersion": "any",
   "RepoUrl": "https://github.com/Valiice/DiscordChatWebhook",
